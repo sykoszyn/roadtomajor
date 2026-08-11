@@ -2,8 +2,9 @@
 
 import { Character, Phase } from "@/lib/types";
 import { PHASE_LABELS } from "@/lib/gameEngine";
+import { REGION_LABELS } from "@/lib/teams";
 import StatBar from "./StatBar";
-import { Crosshair, Brain, Zap, HeartPulse, MessageSquare, Trophy, DollarSign, Star } from "lucide-react";
+import { Zap, HeartPulse, Trophy, DollarSign, Star, Swords, Armchair, BatteryLow } from "lucide-react";
 
 interface GameHUDProps {
   character: Character;
@@ -12,14 +13,14 @@ interface GameHUDProps {
 
 export default function GameHUD({ character, phase }: GameHUDProps) {
   return (
-    <div className="bg-cs-panel border border-cs-border rounded-lg p-4 space-y-4 shadow-glow/0">
+    <div className="bg-cs-panel border border-cs-border rounded-lg p-4 space-y-4">
       <div className="flex items-center justify-between border-b border-cs-border pb-3">
         <div>
           <h2 className="font-display text-xl font-bold text-cs-text tracking-wide">
             {character.nickname}
           </h2>
           <p className="text-xs text-cs-muted uppercase tracking-widest">
-            {character.role} · {character.region} · {character.age} años
+            {character.role} · {REGION_LABELS[character.region]} · {character.age} años
           </p>
         </div>
         <div className="text-right">
@@ -28,9 +29,16 @@ export default function GameHUD({ character, phase }: GameHUDProps) {
         </div>
       </div>
 
-      <div className="text-xs text-cs-orange font-semibold uppercase tracking-wider">
-        {PHASE_LABELS[phase]}
-        {character.team && <span className="text-cs-muted"> · {character.team.name}</span>}
+      <div className="flex items-center justify-between">
+        <div className="text-xs text-cs-orange font-semibold uppercase tracking-wider">
+          {PHASE_LABELS[phase]}
+          {character.team && <span className="text-cs-muted"> · {character.team.name}</span>}
+        </div>
+        {character.benched && (
+          <span className="flex items-center gap-1 text-[10px] text-red-400 font-semibold uppercase">
+            <Armchair size={12} /> Banco
+          </span>
+        )}
       </div>
 
       <div className="space-y-2">
@@ -39,6 +47,8 @@ export default function GameHUD({ character, phase }: GameHUDProps) {
         <StatBar label="Clutch / Mindset" value={character.stats.clutch} colorClass="bg-faceit-orange" />
         <StatBar label="Mental" value={character.stats.mental} colorClass="bg-emerald-500" />
         <StatBar label="Comunicación" value={character.stats.comm} colorClass="bg-sky-500" />
+        <StatBar label="Hinchada (fans)" value={character.fans} colorClass="bg-pink-500" />
+        <StatBar label="Fatiga" value={character.fatigue} colorClass="bg-red-500" />
       </div>
 
       <div className="grid grid-cols-2 gap-2 pt-2 border-t border-cs-border">
@@ -65,6 +75,26 @@ export default function GameHUD({ character, phase }: GameHUDProps) {
           </span>
         </div>
       </div>
+
+      <div className="pt-2 border-t border-cs-border">
+        <div className="flex items-center gap-2 mb-1.5 text-cs-muted">
+          <Swords size={13} />
+          <span className="text-[10px] uppercase tracking-widest font-semibold">Tu rival: {character.rival.nickname}</span>
+        </div>
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-cs-muted">{character.rival.team}</span>
+          <span className="font-mono text-cs-text">
+            {character.rival.hltvRating.toFixed(2)} rating · {character.rival.titles} títulos
+          </span>
+        </div>
+      </div>
+
+      {character.fatigue >= 70 && (
+        <div className="flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded px-3 py-2">
+          <BatteryLow size={14} className="text-red-400" />
+          <p className="text-[11px] text-red-300">Fatiga alta — bajale con descanso o va a afectar tu próximo partido.</p>
+        </div>
+      )}
     </div>
   );
 }

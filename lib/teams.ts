@@ -1,61 +1,154 @@
-import { Team } from "./types";
+import { Region, Team, TeamTier } from "./types";
 
 // ============================================================
-// Equipos de la escena — Argentina, Sudamérica y Tier 1 mundial
+// Equipos de la escena CS2 — temporada 2026, organizados por
+// región elegida por el jugador y por tier de competitividad.
+// Basado en la escena real (rosters aproximados a mediados de 2026).
 // ============================================================
 
-export const LOCAL_TEAMS: Team[] = [
+// ------------------------------------------------------------
+// SUDAMÉRICA
+// ------------------------------------------------------------
+const SA_LOCAL: Team[] = [
   {
     id: "rtt100",
     name: "RTT100",
-    tier: "SA_LOCAL",
+    tier: "local",
     region: "SA",
     roster: ["NikoM", "Straka", "FRANAR", "bichop", "un pibe de FPL-C"],
     description:
       "La organización más querida (y más memeada) de la comunidad argentina. Fichar acá es entrar directo a los streams de la escena y a la presión de los hinchas que viven pegados al Discord."
   },
   {
-    id: "sa_qualy",
-    name: "Sudamérica Qualy Corp",
-    tier: "SA_LOCAL",
+    id: "9z_academy",
+    name: "9z Academy",
+    tier: "local",
     region: "SA",
-    roster: ["un lurker con 400 de ping mental", "un IGL trasnochado", "un AWP que solo tira sin utility"],
-    description: "Un roster amateur armado en un fin de semana para jugar una qualifier abierta. Presupuesto: cero. Ambición: toda."
+    roster: ["prospecto de la Academy", "un lurker con potencial", "un IGL en formación"],
+    description:
+      "La cantera de 9z Team, el histórico argentino. Entrar acá es la antesala directa al primer equipo si mostrás nivel."
+  },
+  {
+    id: "fireconter_local",
+    name: "FiReCONTER Local",
+    tier: "local",
+    region: "SA",
+    roster: ["un pibe de qualifier", "un support amateur", "un AWP casero"],
+    description:
+      "Un roster amateur armado para el circuito FiReCONTER en el BIG de Barracas, Buenos Aires. Presupuesto: cero. Ganas de romperla: todas."
   }
 ];
 
-export const TIER2_SA_TEAMS: Team[] = [
-  { id: "bestia", name: "Bestia", tier: "SA_T2", region: "SA", roster: ["kNgV-", "dgt", "SHOOWTiME"], description: "Equipo brasileño consistente en Tier 2, temido por su disciplina táctica." },
-  { id: "kru", name: "KRÜ Esports", tier: "SA_T2", region: "SA", roster: ["dgt", "Insani", "havoc"], description: "El histórico argentino-brasileño, con mística de haber tocado el Tier 1." },
-  { id: "oddik", name: "ODDIK", tier: "SA_T2", region: "SA", roster: ["yuurih", "biguzera", "KSCERATO jr."], description: "Roster brasileño explosivo, entry fraggers que no le tienen miedo a nada." },
-  { id: "redcanids", name: "RED Canids", tier: "SA_T2", region: "SA", roster: ["saffee", "trk", "nqz"], description: "Joven, agresivo, y con la presión de la torcida brasileña todo el tiempo." },
-  { id: "pain", name: "paiN Gaming", tier: "SA_T2", region: "SA", roster: ["snow", "biguzera", "kNgV-"], description: "Uno de los grandes de Brasil, con historial de Majors." },
-  { id: "imperial", name: "Imperial", tier: "SA_T2", region: "SA", roster: ["fnx", "duda", "roxxy"], description: "Organización brasileña tradicional, siempre peleando el título regional." },
-  { id: "mibr", name: "MIBR", tier: "SA_T2", region: "SA", roster: ["exit", "malbsMd", "artzin"], description: "El nombre más pesado de la historia sudamericana, con toda la presión que eso implica." }
+const SA_TIER2: Team[] = [
+  { id: "bestia", name: "Bestia", tier: "tier2", region: "SA", roster: ["Noktse", "BUDA", "cass1n", "tomaszin", "timo"], description: "Campeón reciente en Draculán (Europa) y en ascenso en el ranking Valve. Disciplina táctica y hambre de Major." },
+  { id: "9z", name: "9z Team", tier: "tier2", region: "SA", roster: ["dgt", "atarax1a", "fraguty", "Hezz", "dott1"], description: "El histórico argentino. Con dgt de vuelta y un 3º puesto reciente en Circuit X (Brasil), buscan volver a ser protagonistas." },
+  { id: "legacy", name: "Legacy", tier: "tier2", region: "SA", roster: ["yuurih jr.", "kauez", "ntz", "MarKE", "havoc"], description: "Uno de los proyectos brasileños más sólidos, con buen historial reciente contra europeos de segunda fila." },
+  { id: "pain", name: "paiN Gaming", tier: "tier2", region: "SA", roster: ["snow", "biguzera", "kNgV-", "nqz", "havoc"], description: "Organización brasileña tradicional. Mezcla veteranos con caras nuevas tras los ajustes de inicios de 2026." },
+  { id: "mibr", name: "MIBR", tier: "tier2", region: "SA", roster: ["exit", "malbsMd", "artzin", "insani", "roxxy"], description: "El nombre más pesado de la historia sudamericana, con toda la presión que eso implica. Clasificados al Stage 2 del Major de Cologne." },
+  { id: "imperial", name: "Imperial Esports", tier: "tier2", region: "SA", roster: ["fnx", "duda", "chayJESUS", "Shr", "roxxy"], description: "Organización brasileña con historial de haber vencido a Vitality en un Major. Siempre peleando el título regional." },
+  { id: "kru", name: "KRÜ Esports", tier: "tier2", region: "SA", roster: ["atarax1a jr.", "Insani", "havoc jr."], description: "El histórico argentino-brasileño, con mística de haber tocado el Tier 1 mundial." },
+  { id: "fluxo", name: "Fluxo", tier: "tier2", region: "SA", roster: ["chayJESUS jr.", "yeL", "VSM"], description: "Roster brasileño joven y agresivo, entry fraggers que no le tienen miedo a nada." }
 ];
 
-export const TIER1_EU_TEAMS: Team[] = [
-  { id: "vitality", name: "Team Vitality", tier: "EU_T1", region: "EU", roster: ["ZywOo", "apEX", "Spinx"], description: "El mejor equipo del mundo. Un bootcamp acá te cambia la carrera." },
-  { id: "spirit", name: "Team Spirit", tier: "EU_T1", region: "EU", roster: ["donk", "chopper", "sh1ro"], description: "La nueva generación rusa, agresiva y sin techo." },
-  { id: "navi", name: "Natus Vincere", tier: "EU_T1", region: "EU", roster: ["b1t", "iM", "jL"], description: "Historia viva del competitivo, con una hinchada gigante." },
-  { id: "faze", name: "FaZe Clan", tier: "EU_T1", region: "EU", roster: ["karrigan", "broky", "frozen"], description: "Estrellas mediáticas y calidad de Major." },
-  { id: "mouz", name: "MOUZ", tier: "EU_T1", region: "EU", roster: ["torzsi", "xertioN", "Jimpphat"], description: "Ascenso meteórico con una mezcla de talento joven europeo." },
-  { id: "g2", name: "G2 Esports", tier: "EU_T1", region: "EU", roster: ["NiKo", "m0NESY", "HooXi"], description: "Talento crudo y una IGL que arma sistemas complejos." },
-  { id: "liquid", name: "Team Liquid", tier: "EU_T1", region: "EU", roster: ["NAF", "oSee", "Grim"], description: "El proyecto norteamericano más consistente de la era CS2." }
+const SA_TIER1: Team[] = [
+  { id: "furia", name: "FURIA Esports", tier: "tier1", region: "SA", roster: ["FalleN", "yuurih", "YEKINDAR", "KSCERATO", "molodoy"], description: "El proyecto sudamericano de elite: apuesta internacional con YEKINDAR y molodoy que combina la agresión brasileña con estructura europea. Top mundial." }
 ];
 
-export const ALL_TEAMS = [...LOCAL_TEAMS, ...TIER2_SA_TEAMS, ...TIER1_EU_TEAMS];
+// ------------------------------------------------------------
+// NORTEAMÉRICA
+// ------------------------------------------------------------
+const NA_LOCAL: Team[] = [
+  { id: "na_collegiate", name: "Collegiate Circuit", tier: "local", region: "NA", roster: ["un pibe de universidad", "un rifler part-time", "un IGL de discord de campus"], description: "El circuito universitario/colegial de Norteamérica. Torneos online, becas en juego y mucho ping variable según el server." },
+  { id: "na_open_qual", name: "NA Open Qualifier Crew", tier: "local", region: "NA", roster: ["un FPS enjoyer random", "un flex player", "un support de ESEA Open"], description: "Un roster amateur armado para pelear las qualifiers abiertas de ESEA. Sin sponsor, con ganas." }
+];
 
-export function teamsForPhase(phase: string): Team[] {
+const NA_TIER2: Team[] = [
+  { id: "complexity", name: "Complexity Gaming", tier: "tier2", region: "NA", roster: ["FaNg", "JT", "Grim jr.", "Xeppaa jr.", "Junior"], description: "Organización histórica de Norteamérica, en busca de recuperar terreno perdido." },
+  { id: "evilgeniuses", name: "Evil Geniuses", tier: "tier2", region: "NA", roster: ["Ex3rcice", "Malbryte", "supreme", "IceBerg", "Boombl4 jr."], description: "Uno de los proyectos más ambiciosos de la región, buscando volver a pelear arriba." },
+  { id: "nrg", name: "NRG Esports", tier: "tier2", region: "NA", roster: ["FNS jr.", "jks jr.", "Ex3rcice jr.", "Brehze jr.", "CeRq jr."], description: "Organización con recursos e infraestructura de primer nivel, todavía construyendo su roster ideal." },
+  { id: "optic", name: "OpTic Gaming", tier: "tier2", region: "NA", roster: ["dephh", "malbsMd jr.", "Brehze", "FaNg jr."], description: "La marca verde vuelve a apostar fuerte al Counter-Strike tras años en otros títulos." }
+];
+
+const NA_TIER1: Team[] = [
+  { id: "liquid", name: "Team Liquid", tier: "tier1", region: "NA", roster: ["NAF", "oSee", "Grim", "YEKINDAR jr.", "Twistzz jr."], description: "El proyecto norteamericano más consistente de la era CS2, referente de la región en el Tier 1 mundial." }
+];
+
+// ------------------------------------------------------------
+// EUROPA
+// ------------------------------------------------------------
+const EU_LOCAL: Team[] = [
+  { id: "eu_academy", name: "Academy Circuit EU", tier: "local", region: "EU", roster: ["prospecto nórdico", "un IGL polaco", "un AWP báltico"], description: "El circuito de academias europeas: la cantera más profunda y competitiva del mundo. Acá cualquier error te saca del roster." },
+  { id: "eu_esea_open", name: "ESEA Open EU", tier: "local", region: "EU", roster: ["un rifler alemán", "un support francés", "un lurker danés"], description: "Qualifiers abiertas europeas: cientos de equipos peleando por un puñado de lugares en Tier 3." }
+];
+
+const EU_TIER2: Team[] = [
+  { id: "saw", name: "SAW", tier: "tier2", region: "EU", roster: ["Shr jr.", "roxxy jr.", "b4rtiN", "ETO jr.", "Dias"], description: "Organización portuguesa en ascenso, conocida por su disciplina táctica." },
+  { id: "eternalfire", name: "Eternal Fire", tier: "tier2", region: "EU", roster: ["MAJ3R", "xataX", "XANTARES jr.", "Wicadia", "woxic jr."], description: "El proyecto turco de referencia, con una hinchada gigante y mucha presión mediática." },
+  { id: "gamerlegion", name: "GamerLegion", tier: "tier2", region: "EU", roster: ["ottoNd", "keev1n", "nexa jr.", "Tauson jr."], description: "Roster nórdico sólido, especialistas en robar puntos a equipos top en LAN." },
+  { id: "og", name: "OG", tier: "tier2", region: "EU", roster: ["NiKo jr.", "flameZ jr.", "jL jr.", "iM jr."], description: "Organización histórica reconstruyéndose, con jugadores jóvenes de mucho talento." },
+  { id: "bigclan", name: "BIG", tier: "tier2", region: "EU", roster: ["tabseN", "syrsoN", "k1to jr.", "shalfey"], description: "El proyecto alemán de siempre: identidad fuerte, resultados irregulares." },
+  { id: "apeks", name: "Apeks", tier: "tier2", region: "EU", roster: ["djL jr.", "Tomillio", "sl3nd", "Tauson"], description: "Roster escandinavo prolijo, siempre cerca de dar el batacazo." }
+];
+
+const EU_TIER1: Team[] = [
+  { id: "vitality", name: "Team Vitality", tier: "tier1", region: "EU", roster: ["ZywOo", "ropz", "apEX", "flameZ", "mezii"], description: "El mejor equipo del mundo en 2026. Bicampeones de Major. Un bootcamp acá te cambia la carrera para siempre." },
+  { id: "mouz", name: "MOUZ", tier: "tier1", region: "EU", roster: ["torzsi", "xertioN", "Jimpphat", "Spinx jr.", "Brollan"], description: "Ascenso meteórico con una mezcla de talento joven europeo y experiencia nórdica." },
+  { id: "falcons", name: "Team Falcons", tier: "tier1", region: "EU", roster: ["m0NESY", "Rain", "flameZ jr.", "kyxsan", "sl3nd jr."], description: "El proyecto saudí con presupuesto ilimitado y estrellas de todo el mundo. Top 5 global." },
+  { id: "navi", name: "Natus Vincere", tier: "tier1", region: "EU", roster: ["b1t", "iM", "jL", "w0nderful jr.", "Aleksib"], description: "Historia viva del competitivo, con una hinchada gigante y la presión de estar siempre arriba." },
+  { id: "spirit", name: "Team Spirit", tier: "tier1", region: "EU", roster: ["donk", "chopper", "sh1ro", "zont1x", "magixx"], description: "La nueva generación rusa, agresiva y sin techo. Líderes del ranking en 2026." },
+  { id: "betboom", name: "BetBoom Team", tier: "tier1", region: "EU", roster: ["buster", "iDISBALANCE", "Jerry", "n0rb3r7", "Wicadia jr."], description: "Uno de los proyectos más en forma del año, con un win rate altísimo en los últimos meses." },
+  { id: "aurora", name: "Aurora Gaming", tier: "tier1", region: "EU", roster: ["woxic", "XANTARES", "techno4k", "jL jr.", "k0nfig jr."], description: "El proyecto turco/nórdico que dio el batacazo grande: campeones de Major en 2025." },
+  { id: "astralis", name: "Astralis", tier: "tier1", region: "EU", roster: ["device", "staehr", "jabbi", "TeSeS", "Farlig"], description: "La organización danesa en plena reconstrucción, todavía peligrosa en cualquier LAN." },
+  { id: "g2", name: "G2 Esports", tier: "tier1", region: "EU", roster: ["NiKo", "m0NESY jr.", "HooXi", "huNter-", "nexa"], description: "Talento crudo y una IGL que arma sistemas complejos. Siempre entre los mejores del mundo." },
+  { id: "faze", name: "FaZe Clan", tier: "tier1", region: "EU", roster: ["karrigan", "broky", "frozen", "Twistzz", "EliGE"], description: "Estrellas mediáticas y calidad de Major. La organización más reconocible del CS mundial." },
+  { id: "mongolz", name: "The MongolZ", tier: "tier1", region: "EU", roster: ["910", "Senzu", "Techno", "bLitz", "Mzinho"], description: "La sorpresa asiática que se instaló entre los mejores del mundo con un estilo agresivo y particular." }
+];
+
+export const ALL_TEAMS: Team[] = [
+  ...SA_LOCAL, ...SA_TIER2, ...SA_TIER1,
+  ...NA_LOCAL, ...NA_TIER2, ...NA_TIER1,
+  ...EU_LOCAL, ...EU_TIER2, ...EU_TIER1
+];
+
+const TEAMS_BY_REGION: Record<Region, Record<TeamTier, Team[]>> = {
+  SA: { local: SA_LOCAL, tier2: SA_TIER2, tier1: SA_TIER1 },
+  NA: { local: NA_LOCAL, tier2: NA_TIER2, tier1: NA_TIER1 },
+  EU: { local: EU_LOCAL, tier2: EU_TIER2, tier1: EU_TIER1 }
+};
+
+// El pool mundial de Tier 1 (usado para el salto a Europa / el Major)
+// es compartido: no importa de qué región vengas, el techo del deporte
+// es el mismo. Se arma con los mejores equipos de las tres regiones.
+export const WORLD_TIER1_TEAMS: Team[] = [...EU_TIER1, ...SA_TIER1, ...NA_TIER1];
+
+export function teamsForPhase(phase: string, region: Region): Team[] {
   switch (phase) {
-    case "tier3_ar":
-      return LOCAL_TEAMS;
-    case "tier2_sa":
-      return TIER2_SA_TEAMS;
-    case "tier1_eu":
+    case "tier3":
+      return TEAMS_BY_REGION[region].local;
+    case "tier2":
+      return TEAMS_BY_REGION[region].tier2;
+    case "tier1":
     case "major":
-      return TIER1_EU_TEAMS;
+      return WORLD_TIER1_TEAMS;
     default:
       return [];
   }
+}
+
+export const REGION_LABELS: Record<Region, string> = {
+  SA: "Sudamérica",
+  NA: "Norteamérica",
+  EU: "Europa"
+};
+
+// Nombres de fantasía para generar el rival (NPC) según región
+const RIVAL_NAME_POOLS: Record<Region, string[]> = {
+  SA: ["elpibedelretake", "chapuXD", "chetoDeBahia", "faca_fantasma", "quilmerobot", "riverplateAWP"],
+  NA: ["xFragzy", "MaverickNA", "TexasHeat", "CoastalClutch", "OhioOverpass", "DesertEagle_"],
+  EU: ["FrostbiteEU", "SwedishSteel", "BerlinRifler", "NordicNoScope", "IronCurtainAim", "LisbonLurk"]
+};
+
+export function generateRivalName(region: Region): string {
+  const pool = RIVAL_NAME_POOLS[region];
+  return pool[Math.floor(Math.random() * pool.length)];
 }

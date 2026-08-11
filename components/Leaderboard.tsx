@@ -40,7 +40,10 @@ export default function Leaderboard() {
             <div className="flex items-center gap-3">
               <span className="text-cs-muted font-mono w-5">{idx + 1}</span>
               <div>
-                <p className="text-cs-text font-semibold">{e.nickname}</p>
+                <p className="text-cs-text font-semibold">
+                  {e.nickname}
+                  {e.region && <span className="text-cs-orange text-[10px] ml-1.5 align-middle">{e.region}</span>}
+                </p>
                 <p className="text-[11px] text-cs-muted">{e.final_team}</p>
               </div>
             </div>

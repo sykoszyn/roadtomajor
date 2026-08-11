@@ -17,7 +17,7 @@ export async function saveGame(save: SaveGame, userId?: string): Promise<{ ok: b
     return { ok: true };
   }
 
-  const { error } = await supabase.from("saves").upsert({
+  const { error } = await supabase.from("players_carrer").upsert({
     user_id: userId ?? "anon",
     character: save.character,
     phase: save.phase,
@@ -39,7 +39,7 @@ export async function loadGame(userId?: string): Promise<SaveGame | null> {
   }
 
   const { data, error } = await supabase
-    .from("saves")
+    .from("players_carrer")
     .select("*")
     .eq("user_id", userId ?? "anon")
     .order("updated_at", { ascending: false })
@@ -66,7 +66,8 @@ export async function submitToLeaderboard(entry: LeaderboardEntry): Promise<{ ok
     titles: entry.titles,
     hltv_rating: entry.hltv_rating,
     prize_money_usd: entry.prize_money_usd,
-    final_team: entry.final_team
+    final_team: entry.final_team,
+    region: entry.region ?? null
   });
 
   if (error) return { ok: false, error: error.message };

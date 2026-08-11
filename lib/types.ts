@@ -6,11 +6,13 @@ export type Role = "Entry" | "Lurker" | "AWP" | "Support" | "IGL";
 
 export type Region = "SA" | "NA" | "EU";
 
+// Las fases son genéricas: el contenido real (equipos, rivales,
+// nombres de torneos) se resuelve según la región elegida por el jugador.
 export type Phase =
-  | "faceit" // Fase 1: El barro de FACEIT
-  | "tier3_ar" // Fase 2: Escena Argentina
-  | "tier2_sa" // Fase 3: Tier 2 Sudamericano
-  | "tier1_eu" // Fase 4: Salto a Europa / Tier 1
+  | "faceit" // Fase 1: El barro de FACEIT (pugs, mixes, qualifiers abiertas)
+  | "tier3" // Fase 2: Escena local / amateur de la región elegida
+  | "tier2" // Fase 3: Competitivo regional (la pelea por clasificar afuera)
+  | "tier1" // Fase 4: Salto al Tier 1 mundial
   | "major"; // Fase 5: El CS2 Major
 
 export interface Stats {
@@ -23,6 +25,37 @@ export interface Stats {
 
 export type StatKey = keyof Stats;
 
+// Rol asignado dentro del equipo — puede diferir de tu rol "natural"
+export type AssignedRole = "Titular" | "Suplente" | "IGL" | "AWP";
+
+export interface Contract {
+  teamId: string;
+  teamName: string;
+  salaryUsd: number; // mensual
+  assignedRole: AssignedRole;
+  durationMonths: number; // duración original del contrato
+  monthsRemaining: number;
+  rescissionClauseUsd: number;
+  salaryCut: boolean; // si ya se le recortó el sueldo por bajo rendimiento
+}
+
+// Distribución semanal de energía (100 puntos) entre actividades
+export interface EnergyAllocation {
+  dm: number; // DM / Aim Lab
+  demos: number; // Estudio de demos / utility
+  pugs: number; // Pugs de FPL / FACEIT
+  gym: number; // Gimnasio / descanso
+}
+
+// Post del feed de redes/prensa generado dinámicamente
+export interface PressPost {
+  id: string;
+  author: string;
+  handle: string;
+  text: string;
+  kind: "fan" | "br_fan" | "caster" | "press";
+}
+
 export interface Character {
   nickname: string;
   role: Role;
@@ -32,14 +65,22 @@ export interface Character {
   hltvRating: number; // promedio histórico
   form: number; // -100 a 100, estado de forma actual (afecta próximos partidos)
   tilt: number; // 0 a 100, nivel de tilteo acumulado
+  fatigue: number; // 0-100, desgaste físico/mental por sobre-entrenar
+  fans: number; // 0-100, "idolatría" — cuánto te sigue la comunidad/hinchada
   money: {
     ars: number;
     usd: number;
   };
   inventory: SkinItem[];
   team: Team | null;
-  reputation: number; // 0-100, prestigio en la escena
+  contract: Contract | null;
+  benched: boolean; // ¿estás en el banco de suplentes?
+  recentRatings: number[]; // últimos partidos, para evaluar rendimiento del contrato
+  reputation: number; // 0-100, prestigio en la escena competitiva
   titles: string[];
+  rival: Rival;
+  matchHistory: MatchResult[];
+  pressFeed: PressPost[];
   careerStats: {
     matchesPlayed: number;
     matchesWon: number;
@@ -49,19 +90,31 @@ export interface Character {
   };
 }
 
+// El "rival de toda la vida": un NPC que arranca al mismo tiempo que vos
+// y progresa en paralelo. Al retirarte, se compara tu carrera con la suya.
+export interface Rival {
+  nickname: string;
+  team: string;
+  hltvRating: number;
+  titles: number;
+}
+
 export interface SkinItem {
   id: string;
   name: string;
   priceUsd: number;
   confidenceBoost: number; // impacta "form" al equiparlo
+  rarity: "Consumer" | "Mil-Spec" | "Restricted" | "Classified" | "Covert" | "Contraband";
 }
+
+export type TeamTier = "local" | "tier2" | "tier1";
 
 export interface Team {
   id: string;
   name: string;
-  tier: "SA_T3" | "SA_T2" | "EU_T1" | "SA_LOCAL";
+  tier: TeamTier;
   region: Region;
-  roster: string[]; // nombres de NPCs
+  roster: string[]; // nombres de jugadores del roster real (2026)
   description: string;
 }
 
@@ -71,7 +124,7 @@ export interface GameEvent {
   title: string;
   description: string;
   choices: GameChoice[];
-  // condición opcional para que el evento aparezca
+  // condición opcional para que el evento aparezca (ej. sólo en cierta región, o con equipo)
   condition?: (c: Character) => boolean;
   weight?: number; // probabilidad relativa
 }
@@ -91,12 +144,21 @@ export interface MatchResult {
   adr: number;
   clutchWon: boolean | null;
   narrative: string;
+  monthLabel?: string; // para el historial de partidos
 }
 
 export interface MonthlyFocus {
   key: "dm" | "vod" | "lineups" | "rest" | "team_practice";
   label: string;
   description: string;
+}
+
+// Cartas de mejora de pretemporada (una vez por año, estilo "El Ídolo")
+export interface PreseasonCard {
+  id: string;
+  title: string;
+  description: string;
+  apply: (c: Character) => { character: Character; log: string };
 }
 
 export interface SaveGame {
@@ -117,5 +179,13 @@ export interface LeaderboardEntry {
   hltv_rating: number;
   prize_money_usd: number;
   final_team: string;
+  region?: Region;
   created_at?: string;
+}
+
+// Comparación final de carrera contra una "leyenda" real del CS2
+export interface LegendComparison {
+  tierLabel: string;
+  legendName: string;
+  blurb: string;
 }
