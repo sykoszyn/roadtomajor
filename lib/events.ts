@@ -1,4 +1,5 @@
 import { Character, GameEvent } from "./types";
+import { openCase } from "./gameEngine";
 
 // ============================================================
 // Eventos narrativos — cultura CS2 global, con foco fuerte en
@@ -94,30 +95,128 @@ export const EVENTS: GameEvent[] = [
     ]
   },
   {
-    id: "skin_mercado",
+    id: "case_opening",
     phase: "any",
-    title: "El mercado de skins",
+    title: "Caja del torneo",
     description:
-      "Con la guita del último torneo, se te cruza un cuchillo carísimo en el mercado. Es un gustito caro, pero decile que no a un skin así.",
+      "El torneo reparte una caja conmemorativa a todos los que compitieron. Podés abrirla ahí mismo frente a tus compañeros, o venderla cerrada por unos dólares seguros en el mercado.",
     choices: [
       {
-        label: "Comprarlo (aunque duela el bolsillo)",
+        label: "Abrirla ahora mismo",
         apply: (c) => {
-          const cost = 800;
+          const item = openCase();
           const character = {
             ...c,
-            money: { ...c.money, usd: Math.max(0, c.money.usd - cost) },
-            form: clamp(c.form + 8, -100, 100),
-            inventory: [...c.inventory, { id: "karambit_fade", name: "Karambit | Fade", priceUsd: cost, confidenceBoost: 8, rarity: "Covert" as const }]
+            inventory: [...c.inventory, item],
+            form: clamp(c.form + item.confidenceBoost, -100, 100)
           };
-          return { character, log: `Te compraste un Karambit | Fade por $${cost}. +8 Forma (confianza visual).` };
+          const rarityShout =
+            item.rarity === "Covert" || item.rarity === "Contraband"
+              ? "¡¡DROP DE LUJO!! Todo el Discord se prendió fuego con tu drop."
+              : "Un drop discreto, pero es tuyo.";
+          return {
+            character,
+            log: `Abrís la caja... sale ${item.name} (${item.rarity}). ${rarityShout} +${item.confidenceBoost} Forma.`
+          };
         }
       },
       {
-        label: "Ahorrar la plata para el futuro",
+        label: "Venderla cerrada por plata segura",
         apply: (c) => {
-          const character = { ...c };
-          return { character, log: "Guardaste la plata. La billetera te lo va a agradecer." };
+          const amount = 15 + Math.floor(Math.random() * 30);
+          const character = { ...c, money: { ...c.money, usd: c.money.usd + amount } };
+          return { character, log: `Vendiste la caja sin abrir por $${amount}. Nada de drama, plata segura.` };
+        }
+      }
+    ]
+  },
+  {
+    id: "sponsor_energetica",
+    phase: "tier2",
+    title: "Propuesta de una marca de energizantes",
+    description:
+      "Una marca de bebidas energéticas te ofrece ser imagen regional: publicaciones patrocinadas, un logo nuevo en tu jersey y plata garantizada por seis meses.",
+    choices: [
+      {
+        label: "Firmar el auspicio",
+        apply: (c) => {
+          const character = { ...c, money: { ...c.money, usd: c.money.usd + 450 }, fans: clamp(c.fans + 6) };
+          return { character, log: "Firmaste con la marca de energizantes. +$450, +6 Hinchada." };
+        }
+      },
+      {
+        label: "Rechazarlo, no tomás esas cosas",
+        apply: (c) => {
+          const character = { ...c, stats: { ...c.stats, mental: clamp(c.stats.mental + 2) } };
+          return { character, log: "Preferiste no atarte a un sponsor. +2 Mental (menos presión encima)." };
+        }
+      }
+    ]
+  },
+  {
+    id: "acusacion_trampas",
+    phase: "tier2",
+    title: "Te acusan de hacer trampa en un stream",
+    description:
+      "Después de un partido con un highlight increíble, empiezan a circular capturas raras de tu POV en redes acusándote de cheatear. Nunca hiciste nada, pero el ruido es fuerte.",
+    choices: [
+      {
+        label: "Pedir una revisión pública de tu POV",
+        apply: (c) => {
+          const character = { ...c, reputation: clamp(c.reputation + 6), tilt: clamp(c.tilt + 5) };
+          return { character, log: "La revisión te limpió el nombre públicamente. +6 Reputación, +5 Tilt (fue estresante)." };
+        }
+      },
+      {
+        label: "Ignorar el ruido y seguir jugando",
+        apply: (c) => {
+          const character = { ...c, fans: clamp(c.fans - 3), stats: { ...c.stats, mental: clamp(c.stats.mental + 3) } };
+          return { character, log: "Dejaste que el tema se apague solo. -3 Hinchada, +3 Mental." };
+        }
+      }
+    ]
+  },
+  {
+    id: "meet_and_greet",
+    phase: "tier1",
+    title: "Meet & greet con la hinchada",
+    description: "Antes de un torneo grande, la organización arma un meet & greet para que los fans te conozcan en persona.",
+    choices: [
+      {
+        label: "Quedarte todo el tiempo que haga falta",
+        apply: (c) => {
+          const character = { ...c, fans: clamp(c.fans + 10), fatigue: clamp(c.fatigue + 8) };
+          return { character, log: "Te quedaste hasta el final firmando cosas. +10 Hinchada, +8 Fatiga." };
+        }
+      },
+      {
+        label: "Pasar rápido y guardar energía para el torneo",
+        apply: (c) => {
+          const character = { ...c, fatigue: clamp(c.fatigue - 3) };
+          return { character, log: "Fuiste breve pero cordial. -3 Fatiga." };
+        }
+      }
+    ]
+  },
+  {
+    id: "primer_sponsor_personal",
+    phase: "tier3",
+    title: "Tu primer sponsor personal",
+    description: "Una tienda de periféricos gamer local te ofrece mandarte gratis mouse, mousepad y teclado a cambio de que los muestres en tus redes.",
+    once: true,
+    choices: [
+      {
+        label: "Aceptar el combo gratis",
+        apply: (c) => {
+          const character = { ...c, stats: { ...c.stats, aim: clamp(c.stats.aim + 2) }, fans: clamp(c.fans + 3) };
+          return { character, log: "Nuevo setup gratis de tu primer sponsor. +2 Aim, +3 Hinchada." };
+        }
+      },
+      {
+        label: "Seguir con tu setup de siempre",
+        apply: (c) => {
+          const character = { ...c, stats: { ...c.stats, mental: clamp(c.stats.mental + 2) } };
+          return { character, log: "Preferiste no cambiar lo que ya te funciona. +2 Mental." };
         }
       }
     ]
@@ -222,6 +321,7 @@ export const EVENTS: GameEvent[] = [
   {
     id: "documental",
     phase: "tier1",
+    once: true,
     title: "Te proponen un documental sobre tu carrera",
     description:
       "Una productora quiere filmar un documental sobre tu camino desde el barro de FACEIT hasta acá. Implica cámaras todo el día durante un mes.",
@@ -418,6 +518,7 @@ export const EVENTS: GameEvent[] = [
   {
     id: "oferta_bootcamp_eu",
     phase: "tier1",
+    once: true,
     title: "Bootcamp de prueba en Europa",
     description:
       "Una organización europea te invita a un bootcamp de prueba de tres semanas. Es la oportunidad, pero implica dejar todo en Sudamérica por un tiempo indefinido.",
@@ -633,9 +734,12 @@ export const EVENTS: GameEvent[] = [
   }
 ];
 
-export function pickRandomEvent(character: Character, phase: string, excludeIds: string[] = []): GameEvent | null {
+export function pickRandomEvent(character: Character, phase: string): GameEvent | null {
   const pool = EVENTS.filter(
-    (e) => (e.phase === phase || e.phase === "any") && !excludeIds.includes(e.id) && (!e.condition || e.condition(character))
+    (e) =>
+      (e.phase === phase || e.phase === "any") &&
+      (!e.once || !character.seenEventIds.includes(e.id)) &&
+      (!e.condition || e.condition(character))
   );
   if (pool.length === 0) return null;
   return pool[Math.floor(Math.random() * pool.length)];

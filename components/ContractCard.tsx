@@ -1,4 +1,5 @@
 import { Character } from "@/lib/types";
+import TeamBadge from "./TeamBadge";
 import { FileText, AlertTriangle, Armchair } from "lucide-react";
 
 interface ContractCardProps {
@@ -27,10 +28,13 @@ export default function ContractCard({ character }: ContractCardProps) {
         <h3 className="font-display text-lg font-bold text-cs-text uppercase tracking-wide">Equipo & Contrato</h3>
       </div>
 
-      <div>
-        <p className="text-cs-text font-bold text-base">{character.team.name}</p>
-        <p className="text-xs text-cs-muted mt-1">{character.team.description}</p>
-        <p className="text-[11px] text-cs-orange mt-2">Roster: {character.team.roster.join(", ")}</p>
+      <div className="flex items-start gap-3">
+        <TeamBadge name={character.team.name} color={character.team.primaryColor} size={40} />
+        <div>
+          <p className="text-cs-text font-bold text-base">{character.team.name}</p>
+          <p className="text-xs text-cs-muted mt-1">{character.team.description}</p>
+          <p className="text-[11px] text-cs-orange mt-2">Roster: {character.team.roster.join(", ")}</p>
+        </div>
       </div>
 
       {character.benched && (

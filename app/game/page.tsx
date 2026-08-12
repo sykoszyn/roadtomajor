@@ -2,22 +2,21 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Character, Contract, EnergyAllocation, GameEvent, MatchResult, Phase, PreseasonCard, SkinItem, Team } from "@/lib/types";
+import { Character, EnergyAllocation, GameEvent, MatchResult, Phase, PreseasonCard, SkinItem, TransferOffer } from "@/lib/types";
 import {
   applyWeeklyEnergy,
-  canAdvancePhase,
+  checkAchievements,
   checkBenchStatus,
   computeLegendComparison,
   isCareerOver,
-  nextPhase,
   opponentForPhase,
   pickPreseasonCards,
   progressRival,
   simulateMatch
 } from "@/lib/gameEngine";
 import { pickRandomEvent } from "@/lib/events";
-import { teamsForPhase } from "@/lib/teams";
-import { generateContractOffer, processMonthlyContract } from "@/lib/contracts";
+import { processMonthlyContract } from "@/lib/contracts";
+import { acceptTransferOffer, addTransferOffer, maybeGenerateTransferOffer, removeTransferOffer } from "@/lib/transfers";
 import { saveGame, submitToLeaderboard } from "@/lib/persistence";
 
 import CharacterCreation from "@/components/CharacterCreation";
@@ -25,21 +24,18 @@ import GameHUD from "@/components/GameHUD";
 import WeeklyEnergyAllocator from "@/components/WeeklyEnergyAllocator";
 import EventModal from "@/components/EventModal";
 import MatchSimulator from "@/components/MatchSimulator";
-import TeamOfferCard from "@/components/TeamOfferCard";
 import PreseasonPicker from "@/components/PreseasonPicker";
 import Tabs, { GameTab } from "@/components/Tabs";
 import ContractCard from "@/components/ContractCard";
 import MatchHistoryView from "@/components/MatchHistoryView";
 import PressFeedView from "@/components/PressFeedView";
 import InventoryTab from "@/components/InventoryTab";
+import TransfersTab from "@/components/TransfersTab";
+import FaceitLevelBar from "@/components/FaceitLevelBar";
+import AchievementsRow from "@/components/AchievementsRow";
 import { Trophy, RefreshCw, ScrollText } from "lucide-react";
 
-type Step = "preseason" | "focus" | "event" | "match" | "offer" | "end";
-
-interface TeamOffer {
-  team: Team;
-  contract: Contract;
-}
+type Step = "preseason" | "focus" | "event" | "match" | "end";
 
 const MONTH_NAMES = [
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -55,7 +51,6 @@ export default function GamePage() {
   const [tab, setTab] = useState<GameTab>("dashboard");
   const [pendingEvent, setPendingEvent] = useState<GameEvent | null>(null);
   const [pendingMatch, setPendingMatch] = useState<MatchResult | null>(null);
-  const [teamOffers, setTeamOffers] = useState<TeamOffer[]>([]);
   const [preseasonCards, setPreseasonCards] = useState<PreseasonCard[]>([]);
   const [wonMajor, setWonMajor] = useState(false);
   const [majorStage, setMajorStage] = useState(0); // 0 = opening, 1 = elim, 2 = playoffs
@@ -69,10 +64,6 @@ export default function GamePage() {
   function pushLogs(entries: string[]) {
     if (entries.length === 0) return;
     setLog((prev) => [...[...entries].reverse(), ...prev].slice(0, 60));
-  }
-
-  function buildOffers(teams: Team[], c: Character): TeamOffer[] {
-    return teams.map((team) => ({ team, contract: generateContractOffer(team, c) }));
   }
 
   function handleCreate(c: Character) {
@@ -103,10 +94,11 @@ export default function GamePage() {
   function handleEventChoice(choiceIndex: number) {
     if (!character || !pendingEvent) return;
     const { character: updated, log: entry } = pendingEvent.choices[choiceIndex].apply(character);
-    setCharacter(updated);
+    const withSeen = pendingEvent.once ? { ...updated, seenEventIds: [...updated.seenEventIds, pendingEvent.id] } : updated;
+    setCharacter(withSeen);
     pushLog(entry);
     setPendingEvent(null);
-    proceedToMatchOrClose(updated);
+    proceedToMatchOrClose(withSeen);
   }
 
   function proceedToMatchOrClose(c: Character) {
@@ -118,9 +110,9 @@ export default function GamePage() {
 
     const matchChance = c.team ? 0.7 : 0.5;
     if (phase !== "major" && Math.random() < matchChance) {
-      const opponent = opponentForPhase(phase, c.region);
+      const opponent = opponentForPhase(phase, c.region, c);
       const monthLabel = `${MONTH_NAMES[month % 12]} · Año ${Math.floor(month / 12) + 1}`;
-      const { result, character: afterMatch } = simulateMatch(c, opponent, monthLabel);
+      const { result, character: afterMatch } = simulateMatch(c, opponent, phase, monthLabel);
       setCharacter(afterMatch);
       setPendingMatch(result);
       setStep("match");
@@ -156,6 +148,18 @@ export default function GamePage() {
     updated = benchResult.character;
     pushLogs(benchResult.log);
 
+    // Logros
+    const achResult = checkAchievements(updated, { justUnbenched: benchResult.justUnbenched });
+    updated = achResult.character;
+    pushLogs(achResult.log);
+
+    // Transferencias: puede sumarse una oferta nueva a la lista (no interrumpe el juego)
+    const offer = maybeGenerateTransferOffer(updated, phase);
+    if (offer) {
+      updated = addTransferOffer(updated, offer);
+      pushLog(`📩 Nueva oferta de transferencia de ${offer.team.name} disponible en la pestaña Transferencias.`);
+    }
+
     setCharacter(updated);
     setMonth(newMonth);
 
@@ -172,40 +176,7 @@ export default function GamePage() {
       return;
     }
 
-    if (maybeOfferTeams(updated)) return;
-
     setStep("focus");
-  }
-
-  // Devuelve true si se mostró una pantalla de ofertas (y hay que cortar el flujo acá)
-  function maybeOfferTeams(updated: Character): boolean {
-    // ¿Puede ascender de fase?
-    if (phase !== "major" && canAdvancePhase(updated, phase)) {
-      const np = nextPhase(phase);
-      if (np) {
-        const pool = teamsForPhase(np === "major" ? "tier1" : np, updated.region);
-        if (pool.length > 0) {
-          setTeamOffers(buildOffers(pool, updated));
-          setStep("offer");
-          return true;
-        } else if (np === "major") {
-          setPhase("major");
-          pushLog("¡Clasificaste al CS2 Major! Todo el trabajo de estos años te trajo hasta acá.");
-        }
-      }
-    }
-
-    // Si quedaste libre (sin equipo) dentro de una fase competitiva, a veces surgen ofertas para re-engancharte
-    if (!updated.team && phase !== "faceit" && Math.random() < 0.3) {
-      const pool = teamsForPhase(phase === "major" ? "tier1" : phase, updated.region);
-      if (pool.length > 0) {
-        setTeamOffers(buildOffers(pool, updated));
-        setStep("offer");
-        return true;
-      }
-    }
-
-    return false;
   }
 
   function handlePreseasonPick(card: PreseasonCard) {
@@ -214,33 +185,30 @@ export default function GamePage() {
     setCharacter(updated);
     pushLog(entry);
     setPreseasonCards([]);
-
-    if (maybeOfferTeams(updated)) return;
     setStep("focus");
   }
 
-  function handleSignTeam(offer: TeamOffer) {
+  function handleAcceptTransfer(offer: TransferOffer) {
     if (!character) return;
-    const np = phase === "faceit" || (character.team && character.team.tier !== offer.team.tier) ? nextPhase(phase) ?? phase : phase;
-    const updated: Character = { ...character, team: offer.team, contract: offer.contract, benched: false };
+    const { character: updated, phase: newPhase, log: entry } = acceptTransferOffer(character, phase, offer);
     setCharacter(updated);
-    if (np !== phase) setPhase(np);
-    setTeamOffers([]);
-    pushLog(
-      `Fichás por ${offer.team.name} como ${offer.contract.assignedRole}: $${offer.contract.salaryUsd.toLocaleString()}/mes por ${offer.contract.durationMonths} meses.`
-    );
-
-    if (np === "major") {
+    if (newPhase !== phase) setPhase(newPhase);
+    pushLog(entry);
+    if (newPhase === "major" && phase !== "major") {
       pushLog("¡Clasificaste al CS2 Major!");
     }
-    setStep("focus");
+  }
+
+  function handleDeclineTransfer(offerId: string) {
+    if (!character) return;
+    setCharacter(removeTransferOffer(character, offerId));
   }
 
   function runMajorStage(c: Character) {
     const stageNames = ["Opening Stage", "Elimination Stage", "Gran Final"];
-    const opponent = opponentForPhase("major", c.region);
+    const opponent = opponentForPhase("major", c.region, c);
     const monthLabel = `${stageNames[majorStage]} · Año ${Math.floor(month / 12) + 1}`;
-    const { result, character: afterMatch } = simulateMatch(c, opponent, monthLabel);
+    const { result, character: afterMatch } = simulateMatch(c, opponent, "major", monthLabel);
     setCharacter(afterMatch);
     setPendingMatch({ ...result, narrative: `[${stageNames[majorStage]}] ${result.narrative}` });
     setStep("match");
@@ -266,7 +234,9 @@ export default function GamePage() {
         careerStats: { ...character.careerStats, prizeMoneyUsd: character.careerStats.prizeMoneyUsd + 500000 },
         money: { ...character.money, usd: character.money.usd + 500000 }
       };
-      setCharacter(champion);
+      const { character: withAchievements, log: achLog } = checkAchievements(champion);
+      setCharacter(withAchievements);
+      pushLogs(achLog);
       setWonMajor(true);
       pushLog("¡¡¡CAMPEONES DEL MUNDO!!! Levantás el trofeo del CS2 Major frente a todo el estadio.");
       setStep("end");
@@ -316,7 +286,6 @@ export default function GamePage() {
     setTab("dashboard");
     setPendingEvent(null);
     setPendingMatch(null);
-    setTeamOffers([]);
     setPreseasonCards([]);
     setWonMajor(false);
     setMajorStage(0);
@@ -365,6 +334,12 @@ export default function GamePage() {
                 : 0}%
             </span></p>
           </div>
+
+          {character.achievements.length > 0 && (
+            <div className="text-left">
+              <AchievementsRow unlockedIds={character.achievements} />
+            </div>
+          )}
 
           <div className="bg-cs-panel2 border border-hltv-yellow/30 rounded p-3 text-left">
             <p className="text-[11px] uppercase tracking-widest text-hltv-yellow font-semibold mb-1">{legend.tierLabel}</p>
@@ -422,12 +397,19 @@ export default function GamePage() {
           <div className="text-xs uppercase tracking-widest text-cs-muted font-semibold">{monthLabel}</div>
         </div>
 
-        <Tabs active={tab} onChange={setTab} pressCount={character.pressFeed.length > 0 ? Math.min(character.pressFeed.length, 9) : 0} />
+        <Tabs
+          active={tab}
+          onChange={setTab}
+          pressCount={Math.min(character.pressFeed.length, 9)}
+          transferCount={character.transferOffers.length}
+        />
 
         {tab === "dashboard" && (
           <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6">
             <div className="space-y-4">
               <GameHUD character={character} phase={phase} />
+              {phase === "faceit" && <FaceitLevelBar elo={character.faceitElo} />}
+              <AchievementsRow unlockedIds={character.achievements} />
               <div className="bg-cs-panel border border-cs-border rounded-lg p-4">
                 <div className="flex items-center gap-2 mb-2 text-cs-muted">
                   <ScrollText size={14} />
@@ -448,8 +430,6 @@ export default function GamePage() {
                 <WeeklyEnergyAllocator onSubmit={handleWeeklyEnergy} disabled={!!pendingEvent || !!pendingMatch} />
               )}
 
-              {step === "offer" && <TeamOfferCard offers={teamOffers} onSign={handleSignTeam} />}
-
               {step === "event" && pendingEvent && <EventModal event={pendingEvent} onChoice={handleEventChoice} />}
 
               {step === "match" && pendingMatch && (
@@ -467,6 +447,10 @@ export default function GamePage() {
         )}
 
         {tab === "team" && <ContractCard character={character} />}
+
+        {tab === "transfers" && (
+          <TransfersTab offers={character.transferOffers} onAccept={handleAcceptTransfer} onDecline={handleDeclineTransfer} />
+        )}
 
         {tab === "matches" && <MatchHistoryView matches={character.matchHistory} />}
 

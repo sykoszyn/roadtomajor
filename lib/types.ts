@@ -39,6 +39,19 @@ export interface Contract {
   salaryCut: boolean; // si ya se le recortó el sueldo por bajo rendimiento
 }
 
+// Oferta de transferencia: aparece en la pestaña Transferencias.
+// El jugador decide cuándo (y si) aceptarla — no interrumpe el loop principal.
+export type TransferKind = "signing" | "promotion" | "lateral";
+
+export interface TransferOffer {
+  id: string;
+  team: Team;
+  contract: Contract;
+  kind: TransferKind; // signing = primer contrato / agente libre, promotion = sube de tier, lateral = mismo tier
+  feeUsd: number; // "fee" de fichaje que se lleva el jugador como prima de firma
+  note: string; // flavor text de por qué llegó esta oferta
+}
+
 // Distribución semanal de energía (100 puntos) entre actividades
 export interface EnergyAllocation {
   dm: number; // DM / Aim Lab
@@ -56,6 +69,12 @@ export interface PressPost {
   kind: "fan" | "br_fan" | "caster" | "press";
 }
 
+export interface Achievement {
+  id: string;
+  label: string;
+  description: string;
+}
+
 export interface Character {
   nickname: string;
   role: Role;
@@ -67,6 +86,7 @@ export interface Character {
   tilt: number; // 0 a 100, nivel de tilteo acumulado
   fatigue: number; // 0-100, desgaste físico/mental por sobre-entrenar
   fans: number; // 0-100, "idolatría" — cuánto te sigue la comunidad/hinchada
+  faceitElo: number; // ELO real de FACEIT (100+), determina el Nivel 1-10
   money: {
     ars: number;
     usd: number;
@@ -78,9 +98,12 @@ export interface Character {
   recentRatings: number[]; // últimos partidos, para evaluar rendimiento del contrato
   reputation: number; // 0-100, prestigio en la escena competitiva
   titles: string[];
+  achievements: string[]; // ids de logros desbloqueados
   rival: Rival;
   matchHistory: MatchResult[];
   pressFeed: PressPost[];
+  transferOffers: TransferOffer[];
+  seenEventIds: string[]; // eventos "once" ya vistos, para no repetirlos
   careerStats: {
     matchesPlayed: number;
     matchesWon: number;
@@ -103,7 +126,7 @@ export interface SkinItem {
   id: string;
   name: string;
   priceUsd: number;
-  confidenceBoost: number; // impacta "form" al equiparlo
+  confidenceBoost: number; // impacta "form" al equiparlo/abrirlo
   rarity: "Consumer" | "Mil-Spec" | "Restricted" | "Classified" | "Covert" | "Contraband";
 }
 
@@ -116,6 +139,7 @@ export interface Team {
   region: Region;
   roster: string[]; // nombres de jugadores del roster real (2026)
   description: string;
+  primaryColor: string; // hex — usado para el "escudo" de iniciales en la UI
 }
 
 export interface GameEvent {
@@ -127,6 +151,7 @@ export interface GameEvent {
   // condición opcional para que el evento aparezca (ej. sólo en cierta región, o con equipo)
   condition?: (c: Character) => boolean;
   weight?: number; // probabilidad relativa
+  once?: boolean; // si es true, no vuelve a aparecer en la misma carrera
 }
 
 export interface GameChoice {

@@ -4,6 +4,7 @@ import { Character, Phase } from "@/lib/types";
 import { PHASE_LABELS } from "@/lib/gameEngine";
 import { REGION_LABELS } from "@/lib/teams";
 import StatBar from "./StatBar";
+import TeamBadge from "./TeamBadge";
 import { Zap, HeartPulse, Trophy, DollarSign, Star, Swords, Armchair, BatteryLow } from "lucide-react";
 
 interface GameHUDProps {
@@ -30,9 +31,12 @@ export default function GameHUD({ character, phase }: GameHUDProps) {
       </div>
 
       <div className="flex items-center justify-between">
-        <div className="text-xs text-cs-orange font-semibold uppercase tracking-wider">
-          {PHASE_LABELS[phase]}
-          {character.team && <span className="text-cs-muted"> · {character.team.name}</span>}
+        <div className="flex items-center gap-2 text-xs text-cs-orange font-semibold uppercase tracking-wider">
+          {character.team && <TeamBadge name={character.team.name} color={character.team.primaryColor} size={22} />}
+          <span>
+            {PHASE_LABELS[phase]}
+            {character.team && <span className="text-cs-muted"> · {character.team.name}</span>}
+          </span>
         </div>
         {character.benched && (
           <span className="flex items-center gap-1 text-[10px] text-red-400 font-semibold uppercase">

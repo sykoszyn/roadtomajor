@@ -1,6 +1,7 @@
-import { Character, EnergyAllocation, LegendComparison, MatchResult, Phase, PreseasonCard, Region, Role, Stats, Team } from "./types";
-import { generateRivalName, teamsForPhase } from "./teams";
+import { Achievement, Character, EnergyAllocation, LegendComparison, MatchResult, Phase, PreseasonCard, Region, Role, SkinItem, Stats, Team } from "./types";
+import { generateFaceitOpponentName, generateRivalName, teamsForPhase } from "./teams";
 import { generatePressFeed } from "./press";
+import { SHOP_ITEMS } from "./skins";
 
 // ============================================================
 // Motor del simulador — RoadToMajor
@@ -41,6 +42,27 @@ function rand(min: number, max: number) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
+// ------------------------------------------------------------
+// Niveles de FACEIT (Elo real, brackets oficiales 2026)
+// ------------------------------------------------------------
+export const FACEIT_LEVEL_THRESHOLDS = [100, 501, 751, 901, 1051, 1201, 1351, 1551, 1701, 2001];
+
+export function computeFaceitLevel(elo: number): number {
+  let level = 1;
+  for (let i = 0; i < FACEIT_LEVEL_THRESHOLDS.length; i++) {
+    if (elo >= FACEIT_LEVEL_THRESHOLDS[i]) level = i + 1;
+  }
+  return level;
+}
+
+export function faceitLevelProgress(elo: number): { level: number; floor: number; ceil: number; pct: number } {
+  const level = computeFaceitLevel(elo);
+  const floor = FACEIT_LEVEL_THRESHOLDS[level - 1];
+  const ceil = level < 10 ? FACEIT_LEVEL_THRESHOLDS[level] : floor + 500;
+  const pct = clamp(Math.round(((elo - floor) / (ceil - floor)) * 100));
+  return { level, floor, ceil, pct };
+}
+
 export function createCharacter(nickname: string, role: Role, region: Region): Character {
   const base: Stats = { aim: 35, utility: 30, clutch: 25, mental: 40, comm: 25 };
 
@@ -70,6 +92,7 @@ export function createCharacter(nickname: string, role: Role, region: Region): C
     tilt: 10,
     fatigue: 10,
     fans: 2,
+    faceitElo: 150,
     money: { ars: 50000, usd: 0 },
     inventory: [],
     team: null,
@@ -78,8 +101,11 @@ export function createCharacter(nickname: string, role: Role, region: Region): C
     recentRatings: [],
     reputation: 5,
     titles: [],
+    achievements: [],
     matchHistory: [],
     pressFeed: [],
+    transferOffers: [],
+    seenEventIds: [],
     rival: {
       nickname: generateRivalName(region),
       team: "Free Agent",
@@ -92,9 +118,16 @@ export function createCharacter(nickname: string, role: Role, region: Region): C
 
 // ------------------------------------------------------------
 // Gestión semanal de energía: 100 puntos a repartir entre
-// DM / Demos / Pugs / Gimnasio. Sustituye al viejo "enfoque
-// mensual" con un sistema más rico que también genera fatiga.
+// DM / Demos / Pugs / Gimnasio.
 // ------------------------------------------------------------
+const TRAINING_INTROS = [
+  "Semana de entrenamiento",
+  "Otra semana de laburo",
+  "Rutina de la semana",
+  "Semana a pura práctica",
+  "Bloque de entrenamiento"
+];
+
 export function applyWeeklyEnergy(character: Character, alloc: EnergyAllocation): { character: Character; log: string } {
   const c = { ...character, stats: { ...character.stats } };
   const notes: string[] = [];
@@ -131,7 +164,8 @@ export function applyWeeklyEnergy(character: Character, alloc: EnergyAllocation)
     notes.push(`-${fatigueLoss} Fatiga`);
   }
 
-  const log = `Semana de entrenamiento (DM ${alloc.dm} / Demos ${alloc.demos} / Pugs ${alloc.pugs} / Gym ${alloc.gym}). ${notes.join(", ") || "Sin cambios notables."}.`;
+  const intro = TRAINING_INTROS[rand(0, TRAINING_INTROS.length - 1)];
+  const log = `${intro} (DM ${alloc.dm} / Demos ${alloc.demos} / Pugs ${alloc.pugs} / Gym ${alloc.gym}). ${notes.join(", ") || "Sin cambios notables."}.`;
   return { character: c, log };
 }
 
@@ -151,7 +185,7 @@ function computeMatchRating(c: Character): number {
   return Math.max(0.2, Math.round(rating * 100) / 100);
 }
 
-export function simulateMatch(character: Character, opponent: Team, monthLabel?: string): { result: MatchResult; character: Character } {
+export function simulateMatch(character: Character, opponent: Team, phase: Phase, monthLabel?: string): { result: MatchResult; character: Character } {
   const rating = computeMatchRating(character);
   const won = rating + (Math.random() - 0.5) * 0.4 > 1.0;
 
@@ -206,6 +240,9 @@ export function simulateMatch(character: Character, opponent: Team, monthLabel?:
   const recentRatings = [...character.recentRatings, rating].slice(-5);
   const matchHistory = [result, ...character.matchHistory].slice(0, 30);
 
+  // Durante la fase FACEIT, el resultado también mueve el Elo real (±15 a ±30, como en la plataforma)
+  const eloDelta = phase === "faceit" ? (won ? rand(15, 30) : -rand(15, 30)) : 0;
+
   let updated: Character = {
     ...character,
     hltvRating: newHltv,
@@ -214,23 +251,38 @@ export function simulateMatch(character: Character, opponent: Team, monthLabel?:
     fatigue: clamp(character.fatigue + rand(3, 8)),
     form: clamp(character.form + formDelta, -100, 100),
     fans: clamp(character.fans + fansDelta),
+    faceitElo: Math.max(100, character.faceitElo + eloDelta),
     careerStats: newCareer,
     recentRatings,
     matchHistory,
     money: { ...character.money, usd: character.money.usd + (won ? rand(50, 400) : 0) }
   };
 
-  // Generar reacciones de redes/prensa después del partido
-  const newPosts = generatePressFeed(updated, result);
-  updated = { ...updated, pressFeed: [...newPosts, ...updated.pressFeed].slice(0, 40) };
+  // Generar reacciones de redes/prensa después del partido (a partir de Tier 3 en adelante)
+  if (phase !== "faceit") {
+    const newPosts = generatePressFeed(updated, result);
+    updated = { ...updated, pressFeed: [...newPosts, ...updated.pressFeed].slice(0, 40) };
+  }
 
   return { result, character: updated };
 }
 
-export function opponentForPhase(phase: Phase, region: Region): Team {
+export function opponentForPhase(phase: Phase, region: Region, character?: Character): Team {
+  if (phase === "faceit") {
+    const level = character ? computeFaceitLevel(character.faceitElo) : 1;
+    return {
+      id: "faceit-mix",
+      name: generateFaceitOpponentName(region, level),
+      tier: "local",
+      region,
+      roster: [],
+      description: "",
+      primaryColor: "#64748b"
+    };
+  }
   const pool = teamsForPhase(phase === "major" ? "tier1" : phase, region);
   if (pool.length === 0) {
-    return { id: "generic", name: "Rival genérico", tier: "local", region, roster: [], description: "" };
+    return { id: "generic", name: "Rival genérico", tier: "local", region, roster: [], description: "", primaryColor: "#64748b" };
   }
   return pool[Math.floor(Math.random() * pool.length)];
 }
@@ -256,9 +308,9 @@ export function isCareerOver(character: Character, phase: Phase, wonMajor: boole
 // organización te mande al banco. Estando ahí, no jugás y tu
 // reputación se estanca hasta que remontás.
 // ------------------------------------------------------------
-export function checkBenchStatus(character: Character): { character: Character; log: string[] } {
+export function checkBenchStatus(character: Character): { character: Character; log: string[]; justUnbenched: boolean } {
   const log: string[] = [];
-  if (!character.contract || character.recentRatings.length < 3) return { character, log };
+  if (!character.contract || character.recentRatings.length < 3) return { character, log, justUnbenched: false };
 
   const avg = character.recentRatings.reduce((a, b) => a + b, 0) / character.recentRatings.length;
 
@@ -269,21 +321,21 @@ export function checkBenchStatus(character: Character): { character: Character; 
     log.push(
       `Con un promedio de ${avg.toFixed(2)} en tus últimos partidos, ${character.contract.teamName} te manda al banco de suplentes y te recorta el sueldo.`
     );
-    return { character: { ...character, benched: true, contract: cutContract, fans: clamp(character.fans - 8) }, log };
+    return { character: { ...character, benched: true, contract: cutContract, fans: clamp(character.fans - 8) }, log, justUnbenched: false };
   }
 
   if (character.benched && Math.random() < 0.4) {
     log.push(`Después de entrenar fuerte, ${character.contract.teamName} te devuelve el lugar de titular.`);
     const contract = character.contract.assignedRole === "Suplente" ? { ...character.contract, assignedRole: "Titular" as const } : character.contract;
-    return { character: { ...character, benched: false, contract }, log };
+    return { character: { ...character, benched: false, contract }, log, justUnbenched: true };
   }
 
   if (character.benched) {
     // Mientras estás en el banco, la reputación se estanca un poco
-    return { character: { ...character, reputation: clamp(character.reputation - 1) }, log };
+    return { character: { ...character, reputation: clamp(character.reputation - 1) }, log, justUnbenched: false };
   }
 
-  return { character, log };
+  return { character, log, justUnbenched: false };
 }
 
 // ------------------------------------------------------------
@@ -311,9 +363,7 @@ export function rivalTeamNameForPhase(phase: Phase, region: Region): string {
 
 // ------------------------------------------------------------
 // Cartas de pretemporada — una vez por año se eligen 3 al azar
-// entre estas, estilo "El Ídolo". Suben stats de forma más
-// marcada que el enfoque semanal, para que cada año se sienta
-// como un salto de nivel real.
+// entre estas, estilo "El Ídolo".
 // ------------------------------------------------------------
 export const PRESEASON_CARD_POOL: PreseasonCard[] = [
   {
@@ -389,6 +439,76 @@ export const PRESEASON_CARD_POOL: PreseasonCard[] = [
 export function pickPreseasonCards(count = 3): PreseasonCard[] {
   const shuffled = [...PRESEASON_CARD_POOL].sort(() => Math.random() - 0.5);
   return shuffled.slice(0, count);
+}
+
+// ------------------------------------------------------------
+// Apertura de cajas — reemplaza la vieja elección "comprar o
+// ahorrar". Tras un torneo importante podés abrir un contenedor
+// con probabilidades reales de rareza, como en el juego de verdad.
+// ------------------------------------------------------------
+const RARITY_ODDS: { rarity: SkinItem["rarity"]; chance: number }[] = [
+  { rarity: "Mil-Spec", chance: 0.4 },
+  { rarity: "Restricted", chance: 0.28 },
+  { rarity: "Classified", chance: 0.18 },
+  { rarity: "Covert", chance: 0.11 },
+  { rarity: "Contraband", chance: 0.03 }
+];
+
+export function openCase(): SkinItem {
+  const roll = Math.random();
+  let acc = 0;
+  let targetRarity: SkinItem["rarity"] = "Mil-Spec";
+  for (const bracket of RARITY_ODDS) {
+    acc += bracket.chance;
+    if (roll <= acc) {
+      targetRarity = bracket.rarity;
+      break;
+    }
+  }
+  const pool = SHOP_ITEMS.filter((i) => i.rarity === targetRarity);
+  const chosen = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : SHOP_ITEMS[0];
+  return chosen;
+}
+
+// ------------------------------------------------------------
+// Logros — dan feedback inmediato de progreso y quedan
+// exhibidos como badges en el Dashboard.
+// ------------------------------------------------------------
+export const ACHIEVEMENTS: Record<string, Achievement> = {
+  first_win: { id: "first_win", label: "Primera Victoria", description: "Ganaste tu primer partido oficial." },
+  faceit_level_10: { id: "faceit_level_10", label: "Nivel 10 de FACEIT", description: "Llegaste al Nivel 10, el techo del ELO de FACEIT." },
+  first_contract: { id: "first_contract", label: "Primer Contrato", description: "Firmaste tu primer contrato profesional." },
+  tier1_arrival: { id: "tier1_arrival", label: "Llegada al Tier 1", description: "Fichaste por un equipo de Tier 1 mundial." },
+  major_qualified: { id: "major_qualified", label: "Clasificado al Major", description: "Tu equipo clasificó al CS2 Major." },
+  major_champion: { id: "major_champion", label: "Campeón del Major", description: "Levantaste el trofeo del CS2 Major." },
+  hltv_star: { id: "hltv_star", label: "Rating de Estrella", description: "Alcanzaste un HLTV Rating histórico mayor a 1.20." },
+  fan_favorite: { id: "fan_favorite", label: "Ídolo de la Hinchada", description: "Superaste los 80 puntos de Hinchada (fans)." },
+  survived_bench: { id: "survived_bench", label: "Remontada desde el Banco", description: "Volviste a ser titular después de estar en el banco de suplentes." },
+  rich_list: { id: "rich_list", label: "Cuenta Bancaria Sana", description: "Acumulaste más de $50.000 en tu carrera." }
+};
+
+export function checkAchievements(character: Character, extra: { justUnbenched?: boolean } = {}): { character: Character; log: string[] } {
+  const unlocked = new Set(character.achievements);
+  const log: string[] = [];
+
+  function unlock(id: string) {
+    if (unlocked.has(id)) return;
+    unlocked.add(id);
+    log.push(`🏅 Logro desbloqueado: ${ACHIEVEMENTS[id].label} — ${ACHIEVEMENTS[id].description}`);
+  }
+
+  if (character.careerStats.matchesWon >= 1) unlock("first_win");
+  if (computeFaceitLevel(character.faceitElo) >= 10) unlock("faceit_level_10");
+  if (character.contract) unlock("first_contract");
+  if (character.team?.tier === "tier1") unlock("tier1_arrival");
+  if (character.titles.some((t) => t.includes("Major"))) unlock("major_champion");
+  if (character.hltvRating >= 1.2 && character.careerStats.matchesPlayed >= 10) unlock("hltv_star");
+  if (character.fans >= 80) unlock("fan_favorite");
+  if (extra.justUnbenched) unlock("survived_bench");
+  if (character.money.usd >= 50000) unlock("rich_list");
+
+  if (unlocked.size === character.achievements.length) return { character, log: [] };
+  return { character: { ...character, achievements: Array.from(unlocked) }, log };
 }
 
 // ------------------------------------------------------------
