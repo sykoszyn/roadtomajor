@@ -1,5 +1,6 @@
 "use client";
 
+import { ReactNode } from "react";
 import { LayoutDashboard, FileText, Swords, Newspaper, ShoppingBag, ArrowRightLeft } from "lucide-react";
 
 export type GameTab = "dashboard" | "team" | "transfers" | "matches" | "press" | "inventory";
@@ -11,7 +12,7 @@ interface TabsProps {
   transferCount: number;
 }
 
-const TABS: { key: GameTab; label: string; icon: JSX.Element }[] = [
+const TABS: { key: GameTab; label: string; icon: ReactNode }[] = [
   { key: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={15} /> },
   { key: "team", label: "Equipo & Contrato", icon: <FileText size={15} /> },
   { key: "transfers", label: "Transferencias", icon: <ArrowRightLeft size={15} /> },

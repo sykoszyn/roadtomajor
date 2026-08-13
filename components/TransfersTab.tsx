@@ -1,3 +1,4 @@
+import { ReactNode } from "react";
 import { TransferOffer } from "@/lib/types";
 import TeamBadge from "./TeamBadge";
 import { ArrowRightLeft, DollarSign, Calendar, ShieldAlert, TrendingUp, Repeat, HandCoins } from "lucide-react";
@@ -8,7 +9,7 @@ interface TransfersTabProps {
   onDecline: (offerId: string) => void;
 }
 
-const KIND_META: Record<TransferOffer["kind"], { label: string; icon: JSX.Element; color: string }> = {
+const KIND_META: Record<TransferOffer["kind"], { label: string; icon: ReactNode; color: string }> = {
   signing: { label: "Primer contrato", icon: <HandCoins size={12} />, color: "text-sky-400" },
   promotion: { label: "Ascenso de tier", icon: <TrendingUp size={12} />, color: "text-emerald-400" },
   lateral: { label: "Oferta de otro club", icon: <Repeat size={12} />, color: "text-hltv-yellow" }

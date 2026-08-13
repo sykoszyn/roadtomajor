@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, ReactNode } from "react";
 import { Character, Region, Role } from "@/lib/types";
 import { createCharacter } from "@/lib/gameEngine";
 import { Crosshair, Eye, Target, Shield, Mic } from "lucide-react";
@@ -9,7 +9,7 @@ interface CharacterCreationProps {
   onCreate: (character: Character) => void;
 }
 
-const ROLES: { role: Role; icon: React.ReactNode; desc: string }[] = [
+const ROLES: { role: Role; icon: ReactNode; desc: string }[] = [
   { role: "Entry", icon: <Crosshair size={20} />, desc: "El primero en entrar. Aim y reflejos por encima de todo." },
   { role: "Lurker", icon: <Eye size={20} />, desc: "Paciencia y lectura del mapa. Golpea cuando nadie lo espera." },
   { role: "AWP", icon: <Target size={20} />, desc: "Una bala, una vida. Precisión quirúrgica con el francotirador." },
